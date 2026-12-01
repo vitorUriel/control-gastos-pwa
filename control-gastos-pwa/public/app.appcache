@@ -1,0 +1,8 @@
+CACHE MANIFEST
+# v1  (cambia este número al actualizar la app)
+index.html
+manifest.json
+icon-180.png
+
+NETWORK:
+*
