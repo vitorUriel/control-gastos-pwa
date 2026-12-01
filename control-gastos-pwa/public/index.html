@@ -112,7 +112,7 @@ function save() { if (!sv(K, G)) alert('No se pudo guardar en este dispositivo. 
 $('f').onsubmit = function (e) {
   e.preventDefault(); var m = parseFloat($('m').value);
   if (!(m > 0)) { alert('Escribe un monto mayor a 0.'); return false; }
-  G.push({ id: rnd() + rnd(), monto: Math.round(m * 100) / 100, descr: $('d').value.trim().slice(0, 120) || 'Sin descripción', cat: $('cat').value || 'General', fecha: $('fe').value || hoy(), upd: Date.now(), del: 0 });
+  G.push({ id: rnd() + rnd(), monto: Math.round(m * 100) / 100, descr: $('d').value.trim().slice(0, 120) || 'Sin descripción', cat: $('cat').value || 'General', fecha: /^\d{4}-\d{2}-\d{2}$/.test($('fe').value) ? $('fe').value : hoy(), upd: Date.now(), del: 0 });
   $('m').value = ''; $('d').value = ''; save(); return false;
 };
 $('fc').onsubmit = function (e) {
@@ -138,14 +138,15 @@ function sync() {
   x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('X-User', uid);
   x.onload = function () {
     if (x.status !== 200) return fin();
-    var s; try { s = JSON.parse(x.responseText).gastos; } catch (e) { return fin(); }
+    var j, s; try { j = JSON.parse(x.responseText); s = j.gastos; } catch (e) { return fin(); }
     var kid = {}, keep = G.filter(function (g) { var c = sent[g.id] !== g.upd; if (c) kid[g.id] = 1; return c; });
     G = s.filter(function (g) { return !kid[g.id]; }).concat(keep);
+    for (i = 0; i < (j.cats || []).length; i++) if (C.indexOf(j.cats[i]) < 0) C.push(j.cats[i]);
     for (i = 0; i < G.length; i++) if (C.indexOf(G[i].cat) < 0) C.push(G[i].cat);
     ls = t0; sv(KS, ls); sv(K, G); sv(KC, C); busy = false; render();
   };
   x.onerror = x.ontimeout = fin;
-  x.send(JSON.stringify({ gastos: G }));
+  x.send(JSON.stringify({ gastos: G, cats: C }));
 }
 // API externa: tipo de cambio MXN a USD (se guarda para verlo sin conexión)
 function rate() {
