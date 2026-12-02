@@ -63,7 +63,7 @@ li button{width:42px;height:42px;padding:0;font-size:22px;background:#f3d6d6;col
 <label for="m">Monto en pesos (MXN)</label><input id="m" type="number" step="0.01" min="0.01" inputmode="decimal">
 <label for="d">Descripción</label><input id="d" type="text" maxlength="120">
 <label for="cat">Categoría</label><select id="cat"></select>
-<label for="fe">Fecha</label><input id="fe" type="date">
+<label for="fe">Fecha</label><input id="fe" type="date"><small id="fe-rango" class="mt" style="display:block;margin-top:4px"></small>
 <button class="w" type="submit">Guardar gasto</button></form></section>
 <section><h2>Agregar categoría</h2>
 <form id="fc" autocomplete="off"><label for="nc">Nombre de la categoría</label><input id="nc" type="text" maxlength="30">
@@ -82,7 +82,25 @@ var G = ld(K, []), C = ld(KC, ['Comida', 'Transporte', 'Hogar', 'Ocio', 'Salud']
 while (uid.length < 20) uid += rnd();
 sv(KU, uid);
 function p2(n) { return n < 10 ? '0' + n : '' + n; }
-function hoy() { var d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+function addDias(dias) {
+  var d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + dias);
+  return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+}
+function hoy() { return addDias(0); }
+function fechaValida(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  var y = +m[1], mo = +m[2], da = +m[3], d = new Date(y, mo - 1, da, 12, 0, 0, 0);
+  return d.getFullYear() === y && d.getMonth() === mo - 1 && d.getDate() === da;
+}
+function limFe() {
+  var mn = addDias(-7), mx = addDias(7), fe = $('fe'), rg = $('fe-rango');
+  fe.min = mn; fe.max = mx;
+  if (rg) rg.textContent = 'Permitido del ' + fd(mn) + ' al ' + fd(mx) + ' (7 días atrás o adelante).';
+  return { min: mn, max: mx };
+}
 function fd(s) { return String(s).split('-').reverse().join('/'); }
 function fmt(n) { return '$' + n.toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -110,9 +128,11 @@ function render() {
 }
 function save() { if (!sv(K, G)) alert('No se pudo guardar en este dispositivo. Si usas navegación privada, desactívala.'); render(); sync(); }
 $('f').onsubmit = function (e) {
-  e.preventDefault(); var m = parseFloat($('m').value);
+  e.preventDefault(); var m = parseFloat($('m').value), lim = limFe(), f = ($('fe').value || '').trim();
   if (!(m > 0)) { alert('Escribe un monto mayor a 0.'); return false; }
-  G.push({ id: rnd() + rnd(), monto: Math.round(m * 100) / 100, descr: $('d').value.trim().slice(0, 120) || 'Sin descripción', cat: $('cat').value || 'General', fecha: /^\d{4}-\d{2}-\d{2}$/.test($('fe').value) ? $('fe').value : hoy(), upd: Date.now(), del: 0 });
+  if (!fechaValida(f)) { alert('Elige una fecha válida.'); $('fe').focus(); return false; }
+  if (f < lim.min || f > lim.max) { alert('La fecha debe estar entre ' + fd(lim.min) + ' y ' + fd(lim.max) + ' (7 días atrás o adelante).'); $('fe').focus(); return false; }
+  G.push({ id: rnd() + rnd(), monto: Math.round(m * 100) / 100, descr: $('d').value.trim().slice(0, 120) || 'Sin descripción', cat: $('cat').value || 'General', fecha: f, upd: Date.now(), del: 0 });
   $('m').value = ''; $('d').value = ''; save(); return false;
 };
 $('fc').onsubmit = function (e) {
@@ -179,7 +199,9 @@ if ('serviceWorker' in navigator) {
 var dp; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); dp = e; $('ins').hidden = false; });
 $('ib').onclick = function () { if (dp) { dp.prompt(); dp = null; $('ins').hidden = true; } };
 if (/iPad|iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone) $('ios').hidden = false;
-$('fe').value = hoy(); render(); sync(); rate();
+$('fe').addEventListener('focus', limFe);
+window.addEventListener('focus', limFe);
+limFe(); $('fe').value = hoy(); render(); sync(); rate();
 setTimeout(function () { $('ld').style.display = 'none'; }, 600);
 })();
 </script>
